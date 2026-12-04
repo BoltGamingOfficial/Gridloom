@@ -17,8 +17,8 @@ No build step, package manager, external assets, or runtime dependencies are req
 ## Classic rules
 
 - The board is an 8 × 8 grid.
-- Choose one of the three available pieces and place it without overlapping occupied cells.
-- Complete a full row or column to clear it.
+- Drag one of the three available pieces onto the board without overlapping occupied cells. On laptops, use a mouse or trackpad; on phones and tablets, use touch.
+- Complete a full row or column to clear it, with a short burst animation and celebratory effects.
 - Use all three pieces to receive a fresh set.
 - The round ends when none of the available pieces can be placed.
 - Your personal best is saved in this browser with local storage.
@@ -29,14 +29,14 @@ If a round ends with a score higher than the personal best you had when that rou
 
 ## Controls
 
-- Select a piece, then select a board cell.
-- Or drag a piece onto the board.
+- Drag a piece directly from its tray slot onto the board; the original piece element follows the pointer.
+- Or tap a piece, then tap a board cell.
 - Use Escape to clear the current selection.
 - Use the top-right reset control to start a new round.
 
 ## Technology
 
-Gridloom is a static HTML, CSS, and JavaScript game. It is designed to run on modern desktop and mobile browsers, with no server-side component.
+Gridloom is a static HTML, CSS, and JavaScript game. Its piece catalogue contains 37 classic geometric orientations. The board and controls adapt to phone, tablet, laptop, and desktop layouts. The interface uses original CSS-rendered blocks and effects; it does not bundle Block Blast's proprietary artwork or image assets. No server-side component or external runtime dependency is required.
 
 ## Project
 
