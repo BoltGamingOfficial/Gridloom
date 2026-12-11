@@ -1,0 +1,14 @@
+# Gradle
+.gradle/
+**/build/
+local.properties
+*.hprof
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.DS_Store
+
+# Generated APKs
+*.apk
+*.aab
