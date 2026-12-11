@@ -1,11 +1,11 @@
 # Gridloom
 
-**A colorful, touch-friendly block puzzle for the web and Android.**
+**A colorful, touch-friendly block puzzle for web and Android.**
 
 Gridloom is a self-contained puzzle game: place the three available shapes on an 8 × 8 board, complete full rows and columns to clear them, and build a high score with consecutive clears. The original game is the root-level `index.html`; the Android app is a lightweight native WebView shell that loads that same HTML from the APK's bundled assets.
 
 <p align="center">
-  <a href="https://github.com/BoltGamingOfficial/Gridloom/releases/latest"><strong>Download the latest Android APK</strong></a>
+  <a href="https://github.com/BoltGamingOfficial/Gridloom/releases/latest"><strong>Download Gridloom for Android</strong></a>
   ·
   <a href="https://github.com/BoltGamingOfficial/Gridloom/releases">All releases</a>
 </p>
@@ -13,7 +13,7 @@ Gridloom is a self-contained puzzle game: place the three available shapes on an
 ## Play
 
 - **Browser:** open `index.html` locally, or visit the GitHub Pages site after Pages is enabled for this repository.
-- **Android:** download `Gridloom-Android.apk` from the [latest release](https://github.com/BoltGamingOfficial/Gridloom/releases/latest), then install it on your device.
+- **Android:** download `Gridloom.apk` from the [latest release](https://github.com/BoltGamingOfficial/Gridloom/releases/latest), then install it on your device.
 
 The game is designed to work offline. Its HTML, CSS, JavaScript, and embedded display font are bundled together; gameplay does not require a remote API or account.
 
@@ -38,11 +38,11 @@ The game includes a score and best-score display, animated placements and clears
 - Self-contained web build with the Lilita One display font embedded in the HTML.
 - Android package that runs the same game locally in Android System WebView.
 
-## Android APK
+## Android app
 
 The repository includes an Android project under `android/`. A GitHub Actions workflow builds an installable debug APK whenever code is pushed to `main` (and can also be started manually). On a successful run it creates a GitHub Release and attaches:
 
-`Gridloom-Android.apk`
+`Gridloom.apk`
 
 - [Latest release and APK download](https://github.com/BoltGamingOfficial/Gridloom/releases/latest)
 - [Release history](https://github.com/BoltGamingOfficial/Gridloom/releases)
@@ -113,6 +113,6 @@ The app is a small Java `Activity` containing an Android `WebView`. JavaScript a
 - Clearing app/site storage removes the saved local game state and preferences.
 - No source-code license has been assigned in this repository. Do not assume the game source is in the public domain. The embedded Lilita One font is identified in the HTML source as being under the SIL Open Font License 1.1; see [Third-party notices](THIRD_PARTY_NOTICES.md).
 
-## Contributing
+## Feedback
 
-Bug reports and focused improvements are welcome through GitHub Issues and Pull Requests. Please include the device/browser details and steps to reproduce gameplay bugs. For Android changes, verify that the APK still loads the root `index.html` and that the app does not introduce unnecessary network permissions.
+Bug reports and suggestions can be submitted through [GitHub Issues](https://github.com/BoltGamingOfficial/Gridloom/issues).
