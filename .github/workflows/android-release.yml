@@ -1,4 +1,4 @@
-name: Android APK
+name: Gridloom
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build and publish APK
+    name: Build and publish Gridloom
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -41,23 +41,23 @@ jobs:
       - name: Prepare release asset
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Gridloom-Android.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Gridloom.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-build-${{ github.run_number }}
-          name: Gridloom Android build ${{ github.run_number }}
+          tag_name: gridloom-build-${{ github.run_number }}
+          name: Gridloom
           target_commitish: ${{ github.sha }}
           make_latest: true
-          files: dist/Gridloom-Android.apk
+          files: dist/Gridloom.apk
           body: |
-            ## Gridloom for Android
+            ## Gridloom
 
-            Installable Android APK for the Gridloom block puzzle.
+            Installable Android app for the Gridloom block puzzle.
 
             - The app runs the repository's root `index.html` inside Android System WebView.
             - The game is bundled locally and does not require an Internet connection.
             - This APK is debug-signed for direct download and sideloading; it is not a Play Store production-signed build.
 
-            Download `Gridloom-Android.apk` below.
+            Download `Gridloom.apk` below.
