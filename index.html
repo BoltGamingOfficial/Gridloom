@@ -46,7 +46,7 @@ body {
     radial-gradient(70% 45% at 105% 105%, rgba(146, 64, 232, .45) 0%, rgba(146, 64, 232, 0) 70%),
     radial-gradient(60% 40% at -10% 70%, rgba(24, 170, 230, .22) 0%, rgba(24, 170, 230, 0) 70%),
     linear-gradient(180deg, #1b2480 0%, #131b66 45%, #0b1040 100%);
-  background-attachment: fixed;
+  background-attachment: scroll;
   overflow: hidden;
   overscroll-behavior: none;
   user-select: none;
@@ -843,7 +843,7 @@ function layout() {
   const rect = canvas.getBoundingClientRect();
   W = rect.width; H = rect.height;
   if (!(W > 20) || !(H > 20)) return false;
-  DPR = Math.min(window.devicePixelRatio || 1, 3);
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
   const cw = Math.round(W * DPR), ch = Math.round(H * DPR);
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   cs = Math.max(10, Math.floor(Math.min((W - 12) / 8.45, (H - 12) / 12.75)));
@@ -926,7 +926,7 @@ function resetRun() {
   ghosts.length = 0; particles.length = 0; floaters.length = 0; shines.length = 0;
   pops.fill(0);
   renderCombo();
-  dirty = true;
+  invalidate();
 }
 function newGame() { grid = L.emptyGrid(); resetRun(); deal(); save(); }
 function continueRun() {
@@ -983,7 +983,7 @@ function confetti(n) {
   for (let k = 0; k < n; k++) {
     addParticle({ t0: now + rand(0, 350), x: rand(bx, bx + B), y: by - rand(0, cs * 1.5), vx: rand(-90, 90), vy: rand(120, 320), g: 280, life: rand(1500, 2500), size: cs * rand(0.17, 0.3), color: COLORS[(Math.random() * COLORS.length) | 0], rot: rand(0, 6.28), vr: rand(-9, 9), kind: 2 });
   }
-  dirty = true;
+  invalidate();
 }
 function fxClear(res, r, c, shape, now) {
   const mr = r + shape.h / 2, mc = c + shape.w / 2;
@@ -1065,7 +1065,7 @@ function doPlace(i, r, c) {
   if (tray.every((x) => !x)) deal(); else refreshFit();
   renderCombo();
   save();
-  dirty = true;
+  invalidate();
   if (!tray.some((x, k) => x && fit[k])) beginGameOver(r + p.shape.h / 2, c + p.shape.w / 2, now, 1250);
 }
 
@@ -1075,7 +1075,7 @@ function beginGameOver(r, c, now, delay) {
   overAnim = { t0: now + (delay > 700 ? 300 : 0), r, c };
   clearTimeout(endTimer);
   endTimer = setTimeout(endGame, delay);
-  dirty = true;
+  invalidate();
 }
 function endGame() {
   endTimer = null;
@@ -1128,18 +1128,18 @@ function showModal() {
   mBest.hidden = !mBest.textContent;
   modal.hidden = false;
   focusFirst(mBtns);
-  dirty = true;
+  invalidate();
 }
-function hideModal() { modal.hidden = true; modalState = null; dirty = true; }
+function hideModal() { modal.hidden = true; modalState = null; invalidate(); }
 
 function openSheet() {
   if (!modal.hidden) return;
   drag = null;
   sheet.hidden = false;
   if (kbUser) try { $('#sheetDone').focus({ preventScroll: true }); } catch (e) { /* ignore */ }
-  dirty = true;
+  invalidate();
 }
-function closeSheet() { sheet.hidden = true; dirty = true; }
+function closeSheet() { sheet.hidden = true; invalidate(); }
 
 function setSlider(el, out, v) {
   el.value = String(v);
@@ -1166,7 +1166,7 @@ function applyLang() {
   settingsBtn.setAttribute('aria-label', t('settings')); settingsBtn.title = t('settings');
   renderCombo();
   if (modalState && !modal.hidden) showModal();
-  dirty = true;
+  invalidate();
 }
 
 if (langSel) {
@@ -1221,7 +1221,7 @@ function wipeAll() {
   newGame();
   store.del('gridloom.state');       // nothing is kept until the player does something again
   toast(t('dataDeleted'), false);
-  dirty = true;
+  invalidate();
 }
 delBtn.addEventListener('click', () => {
   audioInit(); sfx.ui();
@@ -1547,7 +1547,7 @@ function releaseDrag(commit) {
   const p = tray[d.i];
   if (p) { p.ret = { cx: ps.cx, cy: ps.cy, size: ps.size, t0: now }; p.spawn = 0; }
   if (d.moved) sfx.back();
-  dirty = true;
+  invalidate();
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (over || locked || !modal.hidden || !sheet.hidden) return;
@@ -1563,7 +1563,7 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.classList.add('grabbing');
   sfx.pick(); buzz(4);
   e.preventDefault();
-  dirty = true;
+  invalidate();
 }, { passive: false });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag || drag.kind !== 'ptr' || e.pointerId !== drag.id) return;
@@ -1598,7 +1598,7 @@ window.addEventListener('keydown', (e) => {
     if (!L.canPlace(grid, s, r, c)) { const sp = L.firstSpot(grid, s); if (sp) { r = sp.r; c = sp.c; } }
     tray[i].ret = null;
     drag = { kind: 'kb', i, id: -1, moved: true, target: null, kr: r, kc: c, px: 0, py: 0, t0: performance.now() };
-    updateTarget(); sfx.pick(); dirty = true; e.preventDefault();
+    updateTarget(); sfx.pick(); invalidate(); e.preventDefault();
     return;
   }
   if (!drag || drag.kind !== 'kb') return;
@@ -1607,39 +1607,59 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'ArrowRight') drag.kc = clamp(drag.kc + 1, 0, N - s.w);
   else if (k === 'ArrowUp') drag.kr = clamp(drag.kr - 1, 0, N - s.h);
   else if (k === 'ArrowDown') drag.kr = clamp(drag.kr + 1, 0, N - s.h);
-  else if (k === 'Enter' || k === ' ') { const d = drag; drag = null; if (d.target) doPlace(d.i, d.target.r, d.target.c); else sfx.back(); dirty = true; e.preventDefault(); return; }
-  else if (k === 'Escape') { drag = null; dirty = true; return; }
+  else if (k === 'Enter' || k === ' ') { const d = drag; drag = null; if (d.target) doPlace(d.i, d.target.r, d.target.c); else sfx.back(); invalidate(); e.preventDefault(); return; }
+  else if (k === 'Escape') { drag = null; invalidate(); return; }
   else return;
-  updateTarget(); dirty = true; e.preventDefault();
+  updateTarget(); invalidate(); e.preventDefault();
 });
 
 /* ---------- loop & boot ---------- */
-function frame() {
-  requestAnimationFrame(frame);
-  const now = performance.now();
-  updateHud();
-  if (!dirty && !busyLast && now - lastDraw < 700) return;
-  dirty = false;
-  try { busyLast = render(now); } catch (err) {
-    if (!warned) { warned = true; console.error(err); }
-    busyLast = false;
-  }
-  lastDraw = now;
+let framePending = false;
+let frameTimer = 0;
+function scheduleFrame(delay = 0) {
+  if (framePending || document.hidden) return;
+  framePending = true;
+  const run = () => requestAnimationFrame(frame);
+  if (delay > 0) frameTimer = setTimeout(run, delay);
+  else run();
 }
-function onResize() { if (layout()) dirty = true; }
+function invalidate() {
+  dirty = true;
+  scheduleFrame();
+}
+function frame() {
+  framePending = false;
+  frameTimer = 0;
+  if (document.hidden) return;
+  const now = performance.now();
+  const scoreAnimating = Math.abs(score - shownScore) >= 1;
+  if (scoreAnimating) updateHud();
+  if (dirty || busyLast || scoreAnimating) {
+    dirty = false;
+    try { busyLast = render(now); } catch (err) {
+      if (!warned) { warned = true; console.error(err); }
+      busyLast = false;
+    }
+    lastDraw = now;
+  }
+  // Animations run at 30fps rather than repainting the full high-DPI canvas
+  // on every 60/120Hz display refresh.
+  if (busyLast || Math.abs(score - shownScore) >= 1) scheduleFrame(33);
+}
+function onResize() { if (layout()) invalidate(); }
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (!over && !locked) save();
     if (ac && ac.state === 'running') { try { ac.suspend(); } catch (e) { /* ignore */ } }
-  } else { audioInit(); dirty = true; }
+  } else { audioInit(); invalidate(); }
 });
 window.addEventListener('pagehide', () => { if (!over && !locked) save(); });
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
 if (window.ResizeObserver) new ResizeObserver(onResize).observe($('#stage'));
 if (document.fonts && document.fonts.load) {
-  document.fonts.load('40px "Lilita One"').then(() => { dirty = true; }).catch(() => { /* ignore */ });
+  document.fonts.load('40px "Lilita One"').then(() => { invalidate(); }).catch(() => { /* ignore */ });
 }
 
 applyPrefs();
@@ -1651,7 +1671,7 @@ if (!loaded) newGame();
 else if (loaded === 'dead') beginGameOver(3.5, 3.5, performance.now(), 500); // the app was closed right before the game-over screen
 renderCombo();
 scoreEl.textContent = String(score);
-requestAnimationFrame(frame);
+scheduleFrame();
 
 })();
   </script>
