@@ -1631,6 +1631,11 @@ function invalidate() {
 function frame(now) {
   framePending = false;
   if (document.hidden) return;
+  // On 90/120Hz screens, keep the game's original 60fps animation cadence.
+  if (!dirty && lastDraw && now - lastDraw < 1000 / 60) {
+    if (busyLast || Math.abs(score - shownScore) >= 1) scheduleFrame();
+    return;
+  }
   const scoreAnimating = Math.abs(score - shownScore) >= 1;
   if (scoreAnimating) updateHud();
   if (dirty || busyLast || scoreAnimating) {
