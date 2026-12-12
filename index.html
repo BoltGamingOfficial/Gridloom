@@ -1494,6 +1494,9 @@ function getHint() {
   return hintCache;
 }
 function drawHand(now) {
+  // Play the first-run hand demo once, then let the canvas sleep while idle.
+  // It is still dismissed immediately on the first user interaction.
+  if (now - tutT0 > 3700) return false;
   const h = getHint();
   if (!h) return false;
   const p = h.tray, s = p.shape;
