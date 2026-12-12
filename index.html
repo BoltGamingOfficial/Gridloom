@@ -514,13 +514,31 @@ select option { color: #111; }
     return 1;
   }
 
-  function pickShape(rng, fill) {
+  /** On this board: the most lines one placement of the shape clears, and how many spots it fits (0 = it can't be placed). */
+  function scan(g, shape) {
+    let clear = 0, spots = 0;
+    for (let r = 0; r <= N - shape.h; r++) {
+      for (let c = 0; c <= N - shape.w; c++) {
+        if (!canPlace(g, shape, r, c)) continue;
+        spots++;
+        const n = place(g.slice(), shape, 0, r, c).lines;
+        if (n > clear) clear = n;
+      }
+    }
+    return { clear, spots };
+  }
+
+  function pickShape(rng, fill, boost) {
     const ws = new Array(SHAPES.length);
-    let total = 0;
-    for (let i = 0; i < SHAPES.length; i++) { ws[i] = SHAPES[i].weight * sizeBias(SHAPES[i].cells.length, fill); total += ws[i]; }
+    let total = 0, last = 0;
+    for (let i = 0; i < SHAPES.length; i++) {
+      ws[i] = SHAPES[i].weight * sizeBias(SHAPES[i].cells.length, fill) * (boost ? boost(SHAPES[i]) : 1);
+      total += ws[i];
+      if (ws[i] > 0) last = i;
+    }
     let x = rng() * total;
-    for (let i = 0; i < SHAPES.length; i++) { x -= ws[i]; if (x <= 0) return SHAPES[i]; }
-    return SHAPES[SHAPES.length - 1];
+    for (let i = 0; i < SHAPES.length; i++) { x -= ws[i]; if (x <= 0 && ws[i] > 0) return SHAPES[i]; }
+    return SHAPES[last];
   }
 
   /** Can all given shapes be placed, in some order, one after another (clears included)? Budgeted DFS. */
@@ -546,14 +564,19 @@ select option { color: #111; }
   const setKey = (shapes) => shapes.map((s) => s.id).sort().join('|');
   const allSame = (shapes) => shapes[0].id === shapes[1].id && shapes[1].id === shapes[2].id;
 
-  /** Generates 3 pieces: first tries sets that can all be placed; otherwise guarantees at least one fits.
-   *  opts: rng, attempts, avoid (array of shape ids to not repeat as a set), budget, assist (Continue: every piece must at least fit somewhere). */
+  /** Generates 3 pieces that can all be placed (in some order) whenever such a set exists. The fuller the board gets,
+   *  the more the draw leans towards pieces that fit well and can clear lines.
+   *  opts: rng, attempts, budget (search effort), avoid (shape ids not to repeat as a set), grace (0..1 minimum help), assist (full help). */
   function generateSet(g, opts = {}) {
     const rng = opts.rng || Math.random;
-    const attempts = opts.attempts == null ? 25 : opts.attempts;
-    const budget = opts.budget || 1500;
+    const attempts = opts.attempts == null ? 40 : opts.attempts;
+    const shared = { budget: opts.budget || 6000 };
     const avoid = opts.avoid ? [...opts.avoid].sort().join('|') : null;
     const fill = fillRatio(g);
+    const need = Math.max(clamp((fill - 0.25) / 0.45, 0, 1), clamp(opts.grace || 0, 0, 1), opts.assist ? 1 : 0);
+    const seen = new Map();
+    const look = (s) => { let v = seen.get(s.id); if (!v) { v = scan(g, s); seen.set(s.id, v); } return v; };
+    const boost = (s) => { const v = look(s); return v.spots ? 1 + need * (v.clear > 0 ? 2.5 + v.clear : 0.6) : 0.05 * (1 - need); };
     const wrap = (shapes) => {
       const cols = [...Array(COLOR_COUNT).keys()];
       for (let i = cols.length - 1; i > 0; i--) {
@@ -562,39 +585,37 @@ select option { color: #111; }
       }
       return shapes.map((shape, i) => ({ shape, color: cols[i] }));
     };
-    const draw3 = () => [pickShape(rng, fill), pickShape(rng, fill), pickShape(rng, fill)];
-    for (let a = 0; a < attempts; a++) {
+    const draw3 = () => [pickShape(rng, fill, boost), pickShape(rng, fill, boost), pickShape(rng, fill, boost)];
+    const help = (shapes) => shapes.reduce((sum, s) => { const v = look(s); return sum + v.clear * 3 + Math.min(v.spots, 16) / 4; }, 0);
+    const good = [];
+    for (let a = 0; a < attempts && good.length < 8; a++) {
       const shapes = draw3();
-      if (allSame(shapes)) continue;
-      if (avoid && setKey(shapes) === avoid) continue;
-      if (solvable(g, shapes, { budget })) return wrap(shapes);
+      if (allSame(shapes) || (avoid && setKey(shapes) === avoid)) continue;
+      if (solvable(g, shapes, shared)) good.push({ shapes, h: help(shapes) });
     }
-    if (opts.assist) {
-      const fitting = SHAPES.filter((s) => anyFit(g, s));
-      if (fitting.length) {
-        const bag = fitting.slice().sort((a, b) => a.cells.length - b.cells.length);
-        const pick = () => bag[Math.floor(Math.pow(rng(), 1.6) * bag.length)];   // leans towards the smaller pieces
-        let three = [pick(), pick(), pick()];
-        for (let tries = 0; tries < 8 && allSame(three) && bag.length > 1; tries++) three = [pick(), pick(), pick()];
-        return wrap(three);
-      }
+    if (good.length) {
+      good.sort((x, y) => y.h - x.h);   // helpful sets first; the fuller the board, the more likely the top ones
+      return wrap(good[Math.floor(Math.pow(rng(), 1 + 3 * need) * good.length)].shapes);
     }
-    let shapes = draw3();
-    for (let tries = 0; tries < 6 && (allSame(shapes) || (avoid && setKey(shapes) === avoid)); tries++) shapes = draw3();
-    if (!shapes.some((s) => anyFit(g, s))) {
-      const fitting = SHAPES.filter((s) => anyFit(g, s));
-      if (fitting.length) shapes[Math.floor(rng() * 3)] = fitting[Math.floor(rng() * fitting.length)];
+    // No fully playable random set found: hand out pieces that all fit, best line-clearers first.
+    const bag = SHAPES.filter((s) => look(s).spots > 0)
+      .sort((a, b) => (look(b).clear - look(a).clear) || (a.cells.length - b.cells.length));
+    if (!bag.length) return wrap(draw3());
+    const pick = () => bag[Math.floor(Math.pow(rng(), 1.8) * bag.length)];
+    const fb = { budget: 3000 };
+    let first = null;
+    for (let t = 0; t < 40; t++) {
+      const three = [pick(), pick(), pick()];
+      if (bag.length > 1 && allSame(three)) continue;
+      if (avoid && setKey(three) === avoid) continue;
+      first = first || three;
+      if (solvable(g, three, fb)) return wrap(three);
     }
-    return wrap(shapes);
+    return wrap(first || [pick(), pick(), pick()]);
   }
 
-  // Later in a run the sets are less "friendly": fewer attempts to find a fully placeable set.
-  function attemptsForScore(score) {
-    if (score < 300) return 25;
-    if (score < 1000) return 10;
-    if (score < 2500) return 4;
-    return 1;
-  }
+  // Sets stay fair for the whole run: no difficulty ramp that could end a long run early.
+  function attemptsForScore(score) { return score < 300 ? 40 : 60; }
 
   return {
     N, COLOR_COUNT, SHAPES, SHAPE_BY_ID, emptyGrid, fillRatio, canPlace, anyFit, place, preview,
@@ -891,7 +912,7 @@ const refreshFit = () => { fit = tray.map((p) => !!p && L.anyFit(grid, p.shape))
 
 function deal(avoid, assist) {
   const now = performance.now();
-  const opts = assist ? { attempts: 80, budget: 4000, avoid, assist: true } : { attempts: L.attemptsForScore(score), avoid };
+  const opts = { attempts: L.attemptsForScore(score), budget: assist ? 9000 : 6000, avoid, assist: !!assist, grace: score < 250 ? 0.6 : 0 };
   tray = L.generateSet(grid, opts).map((p, i) => ({ shape: p.shape, color: p.color, spawn: now + i * 90, ret: null }));
   refreshFit();
   tutT0 = now;
@@ -976,7 +997,6 @@ function fxClear(res, r, c, shape, now) {
     if (!reduceMotion) burst(bx + (cell.c + 0.5) * cs, by + (cell.r + 0.5) * cs, cell.color, many ? 2 : 3, t0);
   }
 }
-
 /* ---------- HUD, toast, combo ---------- */
 function renderCombo() {
   if (combo >= 2) {
@@ -997,7 +1017,8 @@ function updateHud() {
   if (bestEl.textContent !== b) bestEl.textContent = b;
 }
 function bump() {
-  if (reduceMotion || !scoreEl.animate) return;  try { scoreEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' }); } catch (e) { /* ignore */ }
+  if (reduceMotion || !scoreEl.animate) return;
+  try { scoreEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' }); } catch (e) { /* ignore */ }
 }
 function toast(text, icon) {
   toastEl.innerHTML = icon === false ? '' : CROWN;
