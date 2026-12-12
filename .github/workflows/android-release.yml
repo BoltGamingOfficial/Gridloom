@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build and publish Gridloom
+    name: Build and publish Gridloom 1.0
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -41,23 +41,33 @@ jobs:
       - name: Prepare release asset
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Gridloom.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Gridloom-1.0.apk
 
-      - name: Publish GitHub Release
+      - name: Remove previous releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].id' |
+          while read -r release_id; do
+            [ -n "$release_id" ] || continue
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/${release_id}"
+          done
+
+      - name: Publish Gridloom 1.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gridloom-build-${{ github.run_number }}
-          name: Gridloom
+          tag_name: gridloom-1.0-build-${{ github.run_number }}
+          name: Gridloom 1.0
           target_commitish: ${{ github.sha }}
           make_latest: true
-          files: dist/Gridloom.apk
+          files: dist/Gridloom-1.0.apk
           body: |
-            ## Gridloom
+            ## Gridloom 1.0
 
-            Installable Android app for the Gridloom block puzzle.
+            Android release containing the supplied Gridloom HTML game, bundled locally in Android System WebView.
 
-            - The app runs the repository's root `index.html` inside Android System WebView.
-            - The game is bundled locally and does not require an Internet connection.
-            - This APK is debug-signed for direct download and sideloading; it is not a Play Store production-signed build.
+            - The Android app packages the repository's root `index.html`.
+            - The game runs offline and retains the HTML game's interface and gameplay.
+            - This APK is debug-signed for direct testing/sideloading; it is not a Play Store production-signed build.
 
-            Download `Gridloom.apk` below.
+            Download `Gridloom-1.0.apk` below.
